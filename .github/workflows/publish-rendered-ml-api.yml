@@ -1,0 +1,56 @@
+name: Publish rendered ML API image
+
+on:
+  push:
+    branches: [release]
+    paths:
+      - '.github/workflows/publish-rendered-ml-api.yml'
+      - 'docker-compose.yml'
+      - 'ml_api/**'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-rendered-ml-api
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'shplack/obico-server'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Render Dockerfile
+        run: bash ml_api/scripts/render_dockerfile.sh > "$RUNNER_TEMP/Dockerfile.ml-api"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./ml_api
+          file: ${{ runner.temp }}/Dockerfile.ml-api
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/shplack/obico-server:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=rendered-ml-api
+          cache-to: type=gha,mode=max,scope=rendered-ml-api

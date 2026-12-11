@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      workflows: write
     steps:
       - name: Merge upstream release into fork release
         env:
